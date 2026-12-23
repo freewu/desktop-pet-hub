@@ -2,6 +2,10 @@
 
 汇总 Codex 桌面宠物（desktop pet）图鉴：用 Python 采集 7 个宠物站点的名称、精灵图地址、详情页地址和分类，并提供一个纯静态的 `docs/` 展示页（搜索、按来源/分类筛选、跳转原页面、复制地址）。
 
+## 相关项目
+
+- [Desktop Pet（pet.bluefrog.vip）](https://pet.bluefrog.vip/)：配套桌面宠物应用，基于 Python + PySide6，支持 Windows / macOS / Linux 单文件运行。可直接读取 Codex Pet 8 列精灵图集，支持托盘切换宠物、从本图鉴复制页面链接一键导入，并提供本地 HTTP 接口让其它程序控制宠物说话与做动作。
+
 ## 数据来源
 
 当前收录 **12,496** 只宠物（数据生成于 2026-12-23）：
