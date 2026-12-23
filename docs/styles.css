@@ -56,6 +56,12 @@
   --badge-petdex-fg: #ffb787;
   --badge-net-bg: #33224a;
   --badge-net-fg: #c9a7ff;
+  --badge-xnet-bg: #10383d;
+  --badge-xnet-fg: #7de2ec;
+  --badge-xorg-bg: #43202f;
+  --badge-xorg-fg: #ffa8c2;
+  --badge-app-bg: #433719;
+  --badge-app-fg: #f4d57a;
   --chip-kind-bg: #25294a;
   --chip-kind-fg: #b4bbff;
   --chip-vibe-bg: #422d1a;
@@ -116,6 +122,12 @@ html[data-theme="light"] {
   --badge-petdex-fg: #a6551e;
   --badge-net-bg: #f0e7fb;
   --badge-net-fg: #6c3eae;
+  --badge-xnet-bg: #dff4f6;
+  --badge-xnet-fg: #0f6b75;
+  --badge-xorg-bg: #f9e4ec;
+  --badge-xorg-fg: #993253;
+  --badge-app-bg: #faf0d2;
+  --badge-app-fg: #7e5f10;
   --chip-kind-bg: #eef0fb;
   --chip-kind-fg: #4b4f96;
   --chip-vibe-bg: #fdf0e3;
@@ -523,6 +535,18 @@ html[data-theme="light"] .icon-sun {
   background: #9a66dd;
 }
 
+.tab[data-source="codexpets-net"] .dot {
+  background: #27b6c4;
+}
+
+.tab[data-source="codex-pets-org"] .dot {
+  background: #d4628b;
+}
+
+.tab[data-source="codexpets-app"] .dot {
+  background: #e0b43a;
+}
+
 .reset-btn {
   padding: 7px 12px;
   border: 1px dashed var(--line-strong);
@@ -768,6 +792,21 @@ html[data-theme="light"] .icon-sun {
 .badge.codex-pets-net {
   background: var(--badge-net-bg);
   color: var(--badge-net-fg);
+}
+
+.badge.codexpets-net {
+  background: var(--badge-xnet-bg);
+  color: var(--badge-xnet-fg);
+}
+
+.badge.codex-pets-org {
+  background: var(--badge-xorg-bg);
+  color: var(--badge-xorg-fg);
+}
+
+.badge.codexpets-app {
+  background: var(--badge-app-bg);
+  color: var(--badge-app-fg);
 }
 
 .cat-list {
@@ -1143,6 +1182,17 @@ html[data-theme="light"] .icon-sun {
 @media (max-width: 719px) {
   .wrap {
     padding: 0 14px;
+  }
+
+  .tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 4px;
+    scrollbar-width: thin;
+  }
+
+  .tab {
+    flex: 0 0 auto;
   }
 
   .hero {

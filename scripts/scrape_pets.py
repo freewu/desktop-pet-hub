@@ -13,6 +13,9 @@ Sources:
   * https://codexpets.org/gallery   (catalog array embedded in a Next.js chunk)
   * https://petdex.dev/             (public /api/pets/search pagination)
   * https://codex-pets.net/         (public /api/pets pagination)
+  * https://codexpets.net/gallery   (Next.js gallery pages, RSC payload)
+  * https://codex-pets.org/pets/    (catalog object embedded in JS bundle)
+  * https://www.codexpets.app/      (public Firebase Firestore query)
 """
 
 from __future__ import annotations
@@ -63,7 +66,46 @@ SOURCES = [
         "home": "https://petdex.dev/",
         "note": "Community index of coding-agent desktop pets.",
     },
+    {
+        "id": "codexpets-net",
+        "name": "CodexPets.net",
+        "home": "https://codexpets.net/gallery",
+        "note": "Community gallery of downloadable Codex pet packages.",
+    },
+    {
+        "id": "codex-pets-org",
+        "name": "Codex-Pets.org",
+        "home": "https://codex-pets.org/pets/",
+        "note": "Source-linked directory of Codex pets.",
+    },
+    {
+        "id": "codexpets-app",
+        "name": "CodexPets.app",
+        "home": "https://www.codexpets.app/",
+        "note": "Community shelf of animated Codex pets.",
+    },
 ]
+
+CODEX_PETS_ORG_CATEGORY_LABELS = {
+    "animals-pets": "Animals & Pets",
+    "people-characters": "People & Characters",
+    "creatures-fantasy": "Creatures & Fantasy",
+    "objects": "Objects",
+    "robots-ai": "Robots & AI",
+    "anime-games": "Anime & Games",
+    "other": "Other",
+}
+
+CODEX_PETS_ORG_IGNORED_TAGS = {
+    "codex pet",
+    "spritesheet",
+    "codex pets net",
+}
+
+CODEX_PETS_APP_FIREBASE = {
+    "project": "codexpets",
+    "api_key": "AIzaSyDzPfud3bU5XGGsiY8Rgt6LQAj2czFawBM",
+}
 
 
 # --------------------------------------------------------------------------- #
@@ -211,7 +253,7 @@ class JSLiteralParser:
             return self.parse_object()
         if ch == "[":
             return self.parse_array()
-        if ch in "\"'":
+        if ch in "\"'`":
             return self.parse_string()
         return self.parse_primitive()
 
@@ -225,7 +267,7 @@ class JSLiteralParser:
             if self.text[self.pos] == "}":
                 self.pos += 1
                 return result
-            if self.text[self.pos] in "\"'":
+            if self.text[self.pos] in "\"'`":
                 key = self.parse_string()
             else:
                 start = self.pos
@@ -307,9 +349,9 @@ class JSLiteralParser:
         while self.pos < len(self.text) and self.text[self.pos] not in ",}] \t\r\n":
             self.pos += 1
         token = self.text[start : self.pos]
-        if token == "true":
+        if token in ("true", "!0"):
             return True
-        if token == "false":
+        if token in ("false", "!1"):
             return False
         if token in ("null", "undefined"):
             return None
@@ -319,6 +361,40 @@ class JSLiteralParser:
             return int(token)
         except ValueError:
             return token
+
+
+def extract_next_flight(html: str) -> str:
+    """Decode and concatenate Next.js RSC flight chunks from a page."""
+    decoder = json.JSONDecoder()
+    parts: list[str] = []
+    for match in re.finditer(
+        r'self\.__next_f\.push\(\[1,("(?:\\.|[^"\\])*")\]\)', html, re.S
+    ):
+        try:
+            parts.append(decoder.decode(match.group(1)))
+        except Exception:
+            continue
+    return "".join(parts)
+
+
+def extract_flight_objects(flight: str, marker: str) -> list[dict[str, Any]]:
+    """Extract JSON objects that follow `marker` inside a decoded flight payload."""
+    decoder = json.JSONDecoder()
+    objects: list[dict[str, Any]] = []
+    pos = 0
+    while True:
+        index = flight.find(marker, pos)
+        if index < 0:
+            break
+        try:
+            value, end = decoder.raw_decode(flight, index + len(marker))
+        except json.JSONDecodeError:
+            pos = index + len(marker)
+            continue
+        if isinstance(value, dict):
+            objects.append(value)
+        pos = end
+    return objects
 
 
 # --------------------------------------------------------------------------- #
@@ -721,6 +797,301 @@ def scrape_codex_pets_net(session: requests.Session, timeout: int) -> list[dict[
 
 
 # --------------------------------------------------------------------------- #
+# codexpets.net
+# --------------------------------------------------------------------------- #
+def scrape_codexpets_net(session: requests.Session, timeout: int) -> list[dict[str, Any]]:
+    base = "https://codexpets.net"
+    pets: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    page = 1
+    total_pages: int | None = None
+
+    while True:
+        response = request_with_retries(
+            session,
+            "GET",
+            f"{base}/gallery",
+            params={"page": page} if page > 1 else None,
+            timeout=timeout,
+            attempts=6,
+        )
+        response.raise_for_status()
+        html = response.content.decode("utf-8", "replace")
+
+        if total_pages is None:
+            page_numbers = [
+                int(value)
+                for value in re.findall(r'/gallery\?page=(\d+)', html)
+            ]
+            if page_numbers:
+                total_pages = max(page_numbers)
+
+        flight = extract_next_flight(html)
+        batch = extract_flight_objects(flight, '"pet":')
+        if not batch:
+            break
+
+        for item in batch:
+            slug = item.get("slug") or item.get("key")
+            if not slug or slug in seen:
+                continue
+            sprite = item.get("spritesheetUrl")
+            if not sprite:
+                continue
+            seen.add(slug)
+
+            cats = [
+                category("Tag", str(tag).strip())
+                for tag in (item.get("tags") or [])
+                if str(tag).strip()
+            ]
+            detail = item.get("detailHref") or f"/gallery/{slug}"
+            pets.append(
+                {
+                    "source": "codexpets-net",
+                    "name": item.get("name") or slug,
+                    "sprite": urljoin(base, sprite),
+                    "preview": urljoin(base, sprite),
+                    "url": urljoin(base, detail),
+                    "categories": dedupe_categories(cats),
+                }
+            )
+
+        log(
+            f"  codexpets.net: {len(pets)}"
+            f"/{total_pages or '?'} pages (page {page})"
+        )
+        if total_pages is not None and page >= total_pages:
+            break
+        if page >= 500:
+            break
+        page += 1
+        time.sleep(0.08)
+
+    log(f"  codexpets.net: collected {len(pets)} pets")
+    return pets
+
+
+# --------------------------------------------------------------------------- #
+# codex-pets.org
+# --------------------------------------------------------------------------- #
+def scrape_codex_pets_org(session: requests.Session, timeout: int) -> list[dict[str, Any]]:
+    base = "https://codex-pets.org"
+    response = request_with_retries(session, "GET", f"{base}/pets/", timeout=timeout)
+    response.raise_for_status()
+    html = response.content.decode("utf-8", "replace")
+
+    script_match = re.search(r'src="(/assets/index-[^"]+\.js)"', html)
+    if not script_match:
+        script_match = re.search(r'src="([^"]+\.js)"', html)
+    if not script_match:
+        raise ValueError("codex-pets.org: main JS bundle not found")
+
+    chunk = request_with_retries(
+        session, "GET", urljoin(base, script_match.group(1)), timeout=timeout, attempts=6
+    )
+    chunk.raise_for_status()
+    js = chunk.content.decode("utf-8", "replace")
+
+    marker = "source-linked-overlap-pet-runtime-catalog"
+    marker_index = js.find(marker)
+    if marker_index < 0:
+        raise ValueError("codex-pets.org: catalog marker not found in bundle")
+    pets_index = js.find("pets:[", marker_index)
+    if pets_index < 0:
+        raise ValueError("codex-pets.org: catalog pets array not found")
+    start = js.find("[", pets_index)
+    catalog = JSLiteralParser(js, start).parse()
+    if not isinstance(catalog, list):
+        raise ValueError("codex-pets.org: catalog payload is not a list")
+
+    pets: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    for item in catalog:
+        if not isinstance(item, dict):
+            continue
+        slug = item.get("slug")
+        if not slug or slug in seen:
+            continue
+        sprite = item.get("image_url") or item.get("previewImage")
+        if not sprite:
+            continue
+        seen.add(slug)
+
+        cats: list[str] = []
+        for category_id in item.get("categories") or []:
+            key = str(category_id)
+            cats.append(
+                category("Category", CODEX_PETS_ORG_CATEGORY_LABELS.get(key, key))
+            )
+        species = str(item.get("species") or "").strip()
+        if species:
+            cats.append(category("Kind", species))
+        for tag in item.get("tags") or []:
+            value = str(tag).strip()
+            if not value:
+                continue
+            folded = value.casefold()
+            if folded in CODEX_PETS_ORG_IGNORED_TAGS:
+                continue
+            if species and folded == species.casefold():
+                continue
+            cats.append(category("Tag", value))
+
+        detail = item.get("route") or f"/pets/{slug}/"
+        preview = item.get("previewImage") or sprite
+        pets.append(
+            {
+                "source": "codex-pets-org",
+                "name": item.get("name") or slug,
+                "sprite": urljoin(base, str(sprite)),
+                "preview": urljoin(base, str(preview)),
+                "url": urljoin(base, str(detail)),
+                "categories": dedupe_categories(cats),
+            }
+        )
+
+    log(f"  codex-pets.org: collected {len(pets)} pets")
+    return pets
+
+
+# --------------------------------------------------------------------------- #
+# codexpets.app
+# --------------------------------------------------------------------------- #
+def firestore_value(value: Any) -> Any:
+    if not isinstance(value, dict):
+        return value
+    if "stringValue" in value:
+        return value["stringValue"]
+    if "integerValue" in value:
+        return int(value["integerValue"])
+    if "doubleValue" in value:
+        return float(value["doubleValue"])
+    if "booleanValue" in value:
+        return bool(value["booleanValue"])
+    if "nullValue" in value:
+        return None
+    if "timestampValue" in value:
+        return value["timestampValue"]
+    if "arrayValue" in value:
+        return [
+            firestore_value(item)
+            for item in (value["arrayValue"].get("values") or [])
+        ]
+    if "mapValue" in value:
+        return {
+            key: firestore_value(item)
+            for key, item in (value["mapValue"].get("fields") or {}).items()
+        }
+    return None
+
+
+def scrape_codexpets_app(session: requests.Session, timeout: int) -> list[dict[str, Any]]:
+    base = "https://www.codexpets.app"
+    project = CODEX_PETS_APP_FIREBASE["project"]
+    api_key = CODEX_PETS_APP_FIREBASE["api_key"]
+    query_url = (
+        f"https://firestore.googleapis.com/v1/projects/{project}"
+        "/databases/(default)/documents:runQuery"
+    )
+
+    pets: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    seen_slugs: set[str] = set()
+    seen_urls: set[str] = set()
+    offset = 0
+    limit = 300
+
+    while True:
+        body = {
+            "structuredQuery": {
+                "from": [{"collectionId": "pets"}],
+                "where": {
+                    "fieldFilter": {
+                        "field": {"fieldPath": "status"},
+                        "op": "EQUAL",
+                        "value": {"stringValue": "approved"},
+                    }
+                },
+                "offset": offset,
+                "limit": limit,
+            }
+        }
+        response = request_with_retries(
+            session,
+            "POST",
+            query_url,
+            params={"key": api_key},
+            json=body,
+            headers={**HEADERS, "Accept": "application/json"},
+            timeout=timeout,
+            attempts=6,
+        )
+        if response.status_code != 200:
+            raise RuntimeError(
+                f"codexpets.app: Firestore query failed ({response.status_code})"
+            )
+        rows = response.json()
+        docs = [
+            row["document"]
+            for row in rows
+            if isinstance(row, dict) and row.get("document")
+        ]
+        if not docs:
+            break
+
+        for doc in docs:
+            fields = {
+                key: firestore_value(value)
+                for key, value in (doc.get("fields") or {}).items()
+            }
+            doc_id = str(doc.get("name", "")).rsplit("/", 1)[-1]
+            pet_id = str(fields.get("id") or doc_id)
+            if not pet_id or pet_id in seen:
+                continue
+            sprite = fields.get("spritesheetUrl")
+            if not sprite:
+                continue
+            seen.add(pet_id)
+
+            slug = str(fields.get("slug") or pet_id)
+            # Keep detail URLs unique when two records share a slug.
+            url_slug = slug if slug not in seen_slugs else pet_id
+            seen_slugs.add(slug)
+            page_url = f"{base}/pets/{url_slug}"
+            if page_url in seen_urls:
+                page_url = f"{base}/pets/{pet_id}"
+            seen_urls.add(page_url)
+
+            cats = [
+                category("Tag", str(tag).strip())
+                for tag in (fields.get("tags") or [])
+                if str(tag).strip()
+            ]
+            pets.append(
+                {
+                    "source": "codexpets-app",
+                    "name": str(fields.get("displayName") or slug),
+                    "sprite": str(sprite),
+                    "preview": str(sprite),
+                    "url": page_url,
+                    "categories": dedupe_categories(cats),
+                }
+            )
+
+        log(f"  codexpets.app: {len(pets)} pets (offset {offset})")
+        if len(docs) < limit:
+            break
+        offset += len(docs)
+        if offset > 5000:
+            break
+        time.sleep(0.05)
+
+    log(f"  codexpets.app: collected {len(pets)} pets")
+    return pets
+
+
+# --------------------------------------------------------------------------- #
 # Main
 # --------------------------------------------------------------------------- #
 SCRAPERS = {
@@ -728,6 +1099,9 @@ SCRAPERS = {
     "codex-pets-net": scrape_codex_pets_net,
     "codexpets-org": scrape_codexpets_org,
     "petdex": scrape_petdex,
+    "codexpets-net": scrape_codexpets_net,
+    "codex-pets-org": scrape_codex_pets_org,
+    "codexpets-app": scrape_codexpets_app,
 }
 
 

@@ -4,7 +4,7 @@
 default:
     @just --list
 
-# 抓取全部 4 个来源，更新 docs/data/pets.json
+# 抓取全部 7 个来源，更新 docs/data/pets.json
 scrape:
     python scripts/scrape_pets.py
 
