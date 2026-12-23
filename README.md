@@ -1,2 +1,120 @@
 # desktop-pet-hub
-codex pet 汇总
+
+汇总 Codex 桌面宠物（desktop pet）图鉴：用 Python 采集 4 个宠物站点的名称、精灵图地址、详情页地址和分类，并提供一个纯静态的 `docs/` 展示页（搜索、按来源/分类筛选、跳转原页面、复制地址）。
+
+## 数据来源
+
+当前收录 **10,713** 只宠物（数据生成于 2026-12-23）：
+
+| 来源 | 站点 | 数量 | 抓取方式 |
+| --- | --- | ---: | --- |
+| `petscodex` | [petscodex.com](https://petscodex.com/) | 1,361 | `POST /pet-list.php` 游标分页（带会话 token，403 时 `POST /catalog-access.php` 续期） |
+| `codex-pets-net` | [codex-pets.net](https://codex-pets.net/) | 3,787 | `GET /api/pets?page=N&pageSize=60&sort=popular`（站点默认 safe 过滤，不含 nsfw 标签内容） |
+| `codexpets-org` | [codexpets.org/gallery](https://codexpets.org/gallery) | 88 | 解析 Next.js chunk 内嵌的宠物数组（JS 字面量解析） |
+| `petdex` | [petdex.dev](https://petdex.dev/) | 5,477 | `GET /api/pets/search?limit=60&sort=installed&includeMeta=0&cursor=N` |
+
+说明：
+
+- 只收录展示所需字段：名称、精灵图地址、轻量预览图地址（站点提供时）、详情页地址、分类；不采集描述、安装命令等冗余信息。
+- 分类保留原站发布格式：`Category: Anime / Pokemon`、`Kind: creature`、`Vibe: wholesome`、`Tag: chibi`。页面上 chip 只显示末级名称（如 `Pokemon`），完整分类仍保存在数据与 `title` 中，并用于筛选。
+- 图片全部直接引用原站地址，不在本仓库转存；若原站删除或防盗链，对应图片会失效。
+- 预览图策略：
+  - `petscodex`：`pet-image.php?...&variant=strip144`（302 到 GitHub 上的整张 spritesheet）；
+  - `codex-pets-net`：`poster.webp`（192×208 单帧静态图，加载快）；精灵图地址指向完整 `spritesheet.webp`；
+  - `codexpets.org`：多数站内 `preview.webp` 404，因此直接使用 `spritesheet.webp`；
+  - `petdex`：`preview.webp`（1152×208，横向 6 帧）。
+- 精灵图帧布局：`petscodex` / `codexpets.org` 为 8 列整表（1536×1872，部分为 1536×2288 共 11 行），前端会根据图片实际高度自动推算行数；`petdex` 预览为 6×1 帧；`codex-pets-net` 预览为单帧。
+
+## 运行采集脚本
+
+环境要求：Python 3.10+，`requests`（仅标准库之外的一个依赖）。
+
+```bash
+pip install requests
+python scripts/scrape_pets.py
+```
+
+默认会依次采集全部 4 个站点并写入 `docs/data/pets.json`；网络不稳定时会自动重试（单请求 + 整源重试）。完整运行约 4–6 分钟。
+
+常用参数：
+
+```bash
+# 只抓部分来源
+python scripts/scrape_pets.py --sources petscodex,petdex
+
+# 指定输出路径 / 单请求超时秒数
+python scripts/scrape_pets.py --output docs/data/pets.json --timeout 30
+```
+
+可选来源 id：`petscodex`、`codex-pets-net`、`codexpets-org`、`petdex`。
+
+### 数据格式
+
+`docs/data/pets.json`：
+
+```json
+{
+  "generatedAt": "2026-12-23T04:46:04+00:00",
+  "totalCount": 10713,
+  "sources": [
+    {
+      "id": "petscodex",
+      "name": "Pets Codex",
+      "home": "https://petscodex.com/",
+      "note": "Full Codex pet gallery with install commands.",
+      "count": 1361,
+      "status": "ok"
+    }
+  ],
+  "pets": [
+    {
+      "source": "petscodex",
+      "name": "Pikachu",
+      "sprite": "https://petscodex.com/pet-image.php?pet=pikachu&image=spritesheet.webp&v=...",
+      "preview": "https://petscodex.com/pet-image.php?pet=pikachu&image=spritesheet.webp&v=...&variant=strip144",
+      "url": "https://petscodex.com/pets/pikachu",
+      "categories": ["Category: Anime / Pokemon", "Category: Anime"]
+    }
+  ]
+}
+```
+
+`status` 取值：`ok`（成功）、`empty`（站点可达但无数据）、`unreachable`（网络/服务不可达）、`error`（其它错误）；失败时 `sources[].error` 会记录原因。
+
+## 预览展示页
+
+`docs/` 是纯静态页面（无构建、无第三方依赖），但需要作为 HTTP 服务访问（页面用 `fetch("./data/pets.json")` 读取数据，直接双击 `file://` 打开会被浏览器拦截）：
+
+```bash
+python -m http.server 8000 -d docs
+# 打开 http://localhost:8000/
+```
+
+功能：
+
+- 搜索名称 / 分类 / URL（多词空格分隔，AND 匹配，名称命中优先排序）；
+- 来源 tab 切换，分类下拉框（按 Category / Kind / Vibe 分组；Tag 过多时不进下拉，可在卡片/详情里点 chip 筛选）；
+- 分类 chip、来源、搜索词均可组合，状态同步到 URL：`?q=`、`?source=`、`?cat=`，刷新或分享链接可恢复；
+- 卡片悬停播放首行动画（`petdex` / `petscodex` / `codexpets.org`；`codex-pets-net` 为静态 poster）；
+- 每页 48 只，滚动到底自动加载或点击「加载更多」；
+- 卡片「打开页面」跳转原详情页，「复制地址」复制详情页 URL；
+- 点击缩略图打开详情弹窗：大图预览、分类、页面地址 / 精灵图地址复制、打开原页面 / 查看原图。
+
+`docs/` 目录也可直接部署到 GitHub Pages 等静态托管（作为站点根目录或子路径均可，数据请求为相对路径）。
+
+## 项目结构
+
+```
+desktop-pet-hub/
+├─ scripts/
+│  └─ scrape_pets.py     # 4 站点的采集与合并脚本
+├─ docs/
+│  ├─ index.html         # 展示页
+│  ├─ styles.css         # 暖色纸感主题、精灵图动画、响应式
+│  ├─ app.js             # 加载/筛选/分页/弹窗/复制/URL 状态
+│  └─ data/
+│     └─ pets.json       # 采集结果（约 3.8 MB）
+├─ .gitignore
+├─ LICENSE
+└─ README.md
+```

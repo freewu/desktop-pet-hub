@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Desktop Pet Hub · Codex Pets 汇总</title>
+    <meta
+      name="description"
+      content="Codex desktop pets 汇总索引：按名称、分类搜索宠物精灵图，跳转原页面或一键复制地址。"
+    />
+    <meta name="theme-color" content="#f7f5ef" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%90%BE%3C/text%3E%3C/svg%3E" />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <header class="hero">
+      <div class="wrap hero-inner">
+        <p class="eyebrow">DESKTOP PET HUB</p>
+        <h1>Codex Pets <span>汇总索引</span></h1>
+        <p class="lead">
+          只收录宠物的<strong>名称</strong>、<strong>精灵图地址</strong>、<strong>页面地址</strong>与<strong>分类</strong>。
+          支持搜索、分类筛选、跳转原站以及一键复制。
+        </p>
+        <div class="stats" id="stats" aria-live="polite"></div>
+      </div>
+    </header>
+
+    <main class="wrap">
+      <section class="toolbar" aria-label="搜索与筛选">
+        <div class="search-row">
+          <div class="search-box">
+            <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="11" cy="11" r="7" />
+              <path d="m20 20-3.5-3.5" />
+            </svg>
+            <input
+              id="search"
+              type="search"
+              placeholder="搜索名称、分类、来源或地址…"
+              aria-label="搜索宠物"
+              autocomplete="off"
+              spellcheck="false"
+            />
+            <button id="clearSearch" class="clear-btn" type="button" aria-label="清除搜索" hidden>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
+            </button>
+          </div>
+          <label class="select-box">
+            <span>分类</span>
+            <select id="categorySelect" aria-label="按分类筛选"></select>
+          </label>
+        </div>
+        <div class="source-row">
+          <div class="tabs" id="sourceTabs" role="tablist" aria-label="来源筛选"></div>
+          <button id="resetFilters" class="reset-btn" type="button" hidden>重置筛选</button>
+        </div>
+        <div class="active-row" id="activeRow"></div>
+      </section>
+
+      <div class="results-bar">
+        <p id="resultsInfo" class="results-info" aria-live="polite"></p>
+      </div>
+
+      <section id="grid" class="grid" aria-label="宠物列表"></section>
+
+      <div id="emptyState" class="empty" hidden>
+        <p class="empty-emoji">🐾</p>
+        <h2>没有找到匹配的宠物</h2>
+        <p>试试更换关键词、切换分类或清除筛选条件。</p>
+        <button id="emptyReset" class="btn primary" type="button">清除全部筛选</button>
+      </div>
+
+      <div class="load-more-wrap">
+        <button id="loadMore" class="load-more" type="button" hidden>加载更多</button>
+        <p id="endNote" class="end-note" hidden>已经到底啦 · 共 <span id="endCount"></span> 只宠物</p>
+        <div id="sentinel" aria-hidden="true"></div>
+      </div>
+    </main>
+
+    <footer class="footer">
+      <div class="wrap">
+        <p id="footerMeta">数据汇总自公开宠物索引站点，仅用于展示与检索。</p>
+      </div>
+    </footer>
+
+    <div id="modal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <div class="modal-backdrop" data-close-modal></div>
+      <div class="modal-card" role="document">
+        <button class="modal-close" type="button" aria-label="关闭" data-close-modal>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
+        </button>
+        <div class="modal-preview">
+          <div id="modalThumb" class="thumb lg"></div>
+        </div>
+        <div class="modal-body">
+          <div class="modal-heading">
+            <h2 id="modalTitle"></h2>
+            <span id="modalSource" class="badge"></span>
+          </div>
+          <div id="modalCats" class="cat-list"></div>
+          <dl class="url-list">
+            <div>
+              <dt>页面地址</dt>
+              <dd>
+                <input id="modalUrl" type="text" readonly />
+                <button class="btn small" type="button" data-copy-target="modalUrl">复制</button>
+              </dd>
+            </div>
+            <div>
+              <dt>精灵图地址</dt>
+              <dd>
+                <input id="modalSprite" type="text" readonly />
+                <button class="btn small" type="button" data-copy-target="modalSprite">复制</button>
+              </dd>
+            </div>
+          </dl>
+          <div class="modal-actions">
+            <a id="modalOpen" class="btn primary" href="#" target="_blank" rel="noopener noreferrer">
+              打开原页面
+              <svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M14 3h7v7" />
+                <path d="M10 14 21 3" />
+                <path d="M21 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5" />
+              </svg>
+            </a>
+            <a id="modalSpriteLink" class="btn" href="#" target="_blank" rel="noopener noreferrer">查看原图</a>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+    <script src="./app.js" defer></script>
+  </body>
+</html>
