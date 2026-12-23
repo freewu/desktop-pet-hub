@@ -5,7 +5,8 @@ Only the information needed by the docs gallery is collected:
   * pet display name
   * sprite image URL (plus a lighter preview image when the site provides one)
   * pet page URL
-  * categories / kinds / vibes / tags, preserved as published by each site
+  * broad categories / kinds / vibes / tags (sub-category paths are collapsed
+ *   to their top-level category, e.g. "Category: Anime / Pokemon" -> "Category: Anime")
 
 Sources:
   * https://petscodex.com/          (JSON catalog API, session token pagination)
@@ -120,10 +121,16 @@ def category(group: str, name: str) -> str:
 
 
 def dedupe_categories(items: list[str]) -> list[str]:
+    """Deduplicate categories and keep only the top-level Category bucket."""
     seen: set[str] = set()
     result: list[str] = []
     for item in items:
-        if item and item not in seen:
+        if not item:
+            continue
+        group, sep, value = item.partition(": ")
+        if sep and group == "Category" and "/" in value:
+            item = category(group, value.split("/", 1)[0].strip())
+        if item not in seen:
             seen.add(item)
             result.append(item)
     return result

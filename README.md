@@ -16,7 +16,7 @@
 说明：
 
 - 只收录展示所需字段：名称、精灵图地址、轻量预览图地址（站点提供时）、详情页地址、分类；不采集描述、安装命令等冗余信息。
-- 分类保留原站发布格式：`Category: Anime / Pokemon`、`Kind: creature`、`Vibe: wholesome`、`Tag: chibi`。页面上 chip 只显示末级名称（如 `Pokemon`），完整分类仍保存在数据与 `title` 中，并用于筛选。
+- 分类只保留大分类：`Category: Anime / Pokemon` 在采集时归并为 `Category: Anime`，去掉 `/` 后的子分类；`Kind: creature`、`Vibe: wholesome`、`Tag: chibi` 保持原样。
 - 图片全部直接引用原站地址，不在本仓库转存；若原站删除或防盗链，对应图片会失效。
 - 预览图策略：
   - `petscodex`：`pet-image.php?...&variant=strip144`（302 到 GitHub 上的整张 spritesheet）；
@@ -88,7 +88,7 @@ python scripts/scrape_pets.py --output docs/data/pets.json --timeout 30
       "sprite": "https://petscodex.com/pet-image.php?pet=pikachu&image=spritesheet.webp&v=...",
       "preview": "https://petscodex.com/pet-image.php?pet=pikachu&image=spritesheet.webp&v=...&variant=strip144",
       "url": "https://petscodex.com/pets/pikachu",
-      "categories": ["Category: Anime / Pokemon", "Category: Anime"]
+      "categories": ["Category: Anime"]
     }
   ]
 }
@@ -107,8 +107,9 @@ python -m http.server 8000 -d docs
 
 功能：
 
+- 支持 5 种语言：English（默认）、简体中文、繁體中文、日本語、Español；支持深色（默认）/ 浅色主题；选择会保存在浏览器本地；
 - 搜索名称 / 分类 / URL（多词空格分隔，AND 匹配，名称命中优先排序）；
-- 来源 tab 切换，分类下拉框（按 Category / Kind / Vibe 分组；Tag 过多时不进下拉，可在卡片/详情里点 chip 筛选）；
+- 来源 tab 切换，分类下拉框（按 Category / Kind / Vibe 分组，分组名随语言本地化；Tag 过多时不进下拉，可在卡片/详情里点 chip 筛选）；
 - 分类 chip、来源、搜索词均可组合，状态同步到 URL：`?q=`、`?source=`、`?cat=`，刷新或分享链接可恢复；
 - 卡片悬停播放首行动画（`petdex` / `petscodex` / `codexpets.org`；`codex-pets-net` 为静态 poster）；
 - 每页 48 只，滚动到底自动加载或点击「加载更多」；
@@ -125,8 +126,9 @@ desktop-pet-hub/
 │  └─ scrape_pets.py     # 4 站点的采集与合并脚本
 ├─ docs/
 │  ├─ index.html         # 展示页
-│  ├─ styles.css         # 暖色纸感主题、精灵图动画、响应式
-│  ├─ app.js             # 加载/筛选/分页/弹窗/复制/URL 状态
+│  ├─ styles.css         # 深色（默认）/ 浅色主题、精灵图动画、响应式
+│  ├─ i18n.js            # 5 种语言文案（en / zh-Hans / zh-Hant / ja / es）
+│  ├─ app.js             # 加载/筛选/分页/弹窗/复制/URL 状态/语言与主题切换
 │  └─ data/
 │     └─ pets.json       # 采集结果（约 3.8 MB）
 ├─ justfile              # just 任务定义（scrape / serve / check / push）

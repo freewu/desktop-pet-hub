@@ -5,7 +5,7 @@
 ## 项目概览
 
 - 用 Python 采集 4 个 Codex 桌面宠物站点的名称、精灵图地址、详情页地址与分类，输出到 `docs/data/pets.json`。
-- `docs/` 是无构建、无第三方依赖的纯静态展示页（`index.html`、`styles.css`、`app.js`、`data/pets.json`）。
+- `docs/` 是无构建、无第三方依赖的纯静态展示页（`index.html`、`styles.css`、`i18n.js`、`app.js`、`data/pets.json`）。
 - 采集脚本：`scripts/scrape_pets.py`。
 - 抓取详情与数据格式见 `README.md`。
 
@@ -46,7 +46,8 @@ just push "type: 简短说明"
 
 - `docs/` 保持纯静态、零依赖，不引入构建步骤；数据通过 `fetch("./data/pets.json")` 读取，因此必须经由 HTTP 服务访问。
 - 宠物条目只保留 `source`、`name`、`sprite`、`preview`、`url`、`categories` 字段，不采集描述、安装命令等冗余字段。
-- 分类保留原站完整字符串（如 `Category: Anime / Pokemon`），仅在前端 chip 上展示末级名称；筛选使用完整分类值。
+- 分类只保留大分类：采集时把 `Category: Anime / Pokemon` 归并为 `Category: Anime`，不保留 `/` 后的子分类；`Kind` / `Vibe` / `Tag` 保持原样。
 - `codex-pets.net` 按其默认 safe 过滤采集（不含 `nsfw` 标签）；详情页为 hash 路由 `/#/pets/<id>`。
 - 采集脚本必须保留请求重试与整源重试；修改解析逻辑后需重新生成 `docs/data/pets.json`。
-- 修改展示页后建议用无头浏览器或实际浏览器检查：搜索、来源切换、分类筛选、弹窗、复制、移动端横向滚动。
+- 展示页默认语言为英文（`en`），默认主题为深色（`dark`）；新增界面文案时必须同时补齐 `docs/i18n.js` 中 5 种语言（en / zh-Hans / zh-Hant / ja / es），并同时适配深浅两套 CSS 变量。
+- 修改展示页后建议用无头浏览器或实际浏览器检查：搜索、来源切换、分类筛选、弹窗、复制、语言与主题切换、移动端横向滚动。

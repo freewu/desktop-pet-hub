@@ -26,7 +26,20 @@
   };
   const DROPDOWN_GROUP_LIMIT = 120;
 
+  const I18N_DATA = window.PET_HUB_I18N || { locales: {}, messages: {} };
+  const LOCALES = I18N_DATA.locales;
+  const MESSAGES = I18N_DATA.messages;
+  const DEFAULT_LANG = "en";
+  const DEFAULT_THEME = "dark";
+  const STORAGE_LANG = "dph-lang";
+  const STORAGE_THEME = "dph-theme";
+  const THEME_COLORS = { dark: "#0e1411", light: "#f7f5ef" };
+
   const state = {
+    lang: DEFAULT_LANG,
+    theme: DEFAULT_THEME,
+    loadError: false,
+    modalPet: null,
     data: null,
     pets: [],
     filtered: [],
@@ -50,6 +63,8 @@
 
   async function init() {
     [
+      "langSelect",
+      "themeToggle",
       "search",
       "clearSearch",
       "categorySelect",
@@ -80,17 +95,157 @@
       els[id] = $(id);
     });
 
+    state.lang = getStored(STORAGE_LANG, DEFAULT_LANG);
+    if (!LOCALES[state.lang]) state.lang = DEFAULT_LANG;
+    state.theme = getStored(STORAGE_THEME, DEFAULT_THEME);
+    if (state.theme !== "light" && state.theme !== "dark") {
+      state.theme = DEFAULT_THEME;
+    }
+    els.langSelect.value = state.lang;
+    applyTheme(state.theme);
+    applyTranslations();
     bindEvents();
     await loadData();
   }
 
+  function getStored(key, fallback) {
+    try {
+      return localStorage.getItem(key) || fallback;
+    } catch (error) {
+      return fallback;
+    }
+  }
+
+  function setStored(key, value) {
+    try {
+      localStorage.setItem(key, value);
+    } catch (error) {
+      // Storage can be unavailable in private mode; defaults still apply.
+    }
+  }
+
+  function localeMeta() {
+    return LOCALES[state.lang] || LOCALES[DEFAULT_LANG] || { htmlLang: "en", intl: "en-US" };
+  }
+
+  function t(key, vars) {
+    const table = MESSAGES[state.lang] || {};
+    const fallback = MESSAGES[DEFAULT_LANG] || {};
+    let text = table[key];
+    if (text === undefined) text = fallback[key];
+    if (text === undefined) text = key;
+    if (!vars) return text;
+    return text.replace(/\{(\w+)\}/g, (_, name) => {
+      const value = vars[name];
+      return value === undefined || value === null ? "" : String(value);
+    });
+  }
+
+  function formatNumber(value) {
+    const intl = localeMeta().intl;
+    return Number(value || 0).toLocaleString(intl || undefined);
+  }
+
+  function groupLabel(group) {
+    const key = `category.group.${group}`;
+    const value = t(key);
+    return value === key ? group : value;
+  }
+
+  function applyTheme(theme) {
+    state.theme = theme === "light" ? "light" : "dark";
+    document.documentElement.dataset.theme = state.theme;
+    setStored(STORAGE_THEME, state.theme);
+    const metaColor = $("metaThemeColor");
+    if (metaColor) metaColor.setAttribute("content", THEME_COLORS[state.theme]);
+    updateThemeToggleLabel();
+  }
+
+  function updateThemeToggleLabel() {
+    if (!els.themeToggle) return;
+    const key = state.theme === "dark" ? "theme.toLight" : "theme.toDark";
+    els.themeToggle.setAttribute("aria-label", t(key));
+    els.themeToggle.title = t(key);
+  }
+
+  function toggleTheme() {
+    applyTheme(state.theme === "dark" ? "light" : "dark");
+  }
+
+  function setLanguage(lang) {
+    if (!LOCALES[lang] || lang === state.lang) {
+      if (els.langSelect) els.langSelect.value = state.lang;
+      return;
+    }
+    state.lang = lang;
+    setStored(STORAGE_LANG, lang);
+    applyTranslations();
+    refreshDynamicUi();
+  }
+
+  function applyTranslations() {
+    const meta = localeMeta();
+    document.documentElement.lang = meta.htmlLang;
+    document.title = t("meta.title");
+    const desc = document.querySelector('meta[name="description"]');
+    if (desc) desc.setAttribute("content", t("meta.description"));
+    document.querySelectorAll("[data-i18n]").forEach((el) => {
+      el.textContent = t(el.dataset.i18n);
+    });
+    document.querySelectorAll("[data-i18n-html]").forEach((el) => {
+      el.innerHTML = t(el.dataset.i18nHtml);
+    });
+    document.querySelectorAll("[data-i18n-placeholder]").forEach((el) => {
+      el.setAttribute("placeholder", t(el.dataset.i18nPlaceholder));
+    });
+    document.querySelectorAll("[data-i18n-aria-label]").forEach((el) => {
+      el.setAttribute("aria-label", t(el.dataset.i18nAriaLabel));
+    });
+    if (els.langSelect) els.langSelect.value = state.lang;
+    updateThemeToggleLabel();
+    if (state.loadError) {
+      els.resultsInfo.textContent = t("load.errorInfo");
+      els.emptyState.hidden = false;
+      els.emptyState.querySelector("h2").textContent = t("load.errorTitle");
+      els.emptyState.querySelector("p").textContent = t("load.errorBody");
+      els.emptyReset.hidden = true;
+    } else if (!state.data) {
+      els.resultsInfo.textContent = t("results.loading");
+    }
+  }
+
+  function refreshDynamicUi() {
+    if (!state.data) return;
+    buildStats();
+    buildTabs();
+    buildCategorySelect();
+    renderActiveRow();
+    refreshRenderedCards();
+    if (!els.modal.hidden && state.modalPet) fillModal(state.modalPet);
+  }
+
+  function refreshRenderedCards() {
+    const shown = state.rendered;
+    els.grid.replaceChildren();
+    state.rendered = 0;
+    while (state.rendered < shown && state.rendered < state.filtered.length) {
+      const slice = state.filtered.slice(state.rendered, state.rendered + PAGE_SIZE);
+      const frag = document.createDocumentFragment();
+      for (const pet of slice) frag.appendChild(renderCard(pet));
+      els.grid.appendChild(frag);
+      state.rendered += slice.length;
+    }
+    updateResultsState();
+  }
+
   async function loadData() {
-    els.resultsInfo.textContent = "正在加载宠物数据…";
+    els.resultsInfo.textContent = t("results.loading");
     try {
       const response = await fetch(DATA_URL, { cache: "no-cache" });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const data = await response.json();
       state.data = data;
+      state.loadError = false;
       state.pets = Array.isArray(data.pets) ? data.pets : [];
       for (const source of data.sources || []) {
         state.sourceNames[source.id] = source.name;
@@ -108,11 +263,11 @@
       applyFilters();
     } catch (error) {
       console.error(error);
-      els.resultsInfo.textContent = "宠物数据加载失败";
+      state.loadError = true;
+      els.resultsInfo.textContent = t("load.errorInfo");
       els.emptyState.hidden = false;
-      els.emptyState.querySelector("h2").textContent = "无法加载宠物数据";
-      els.emptyState.querySelector("p").textContent =
-        "请通过 HTTP 服务访问 docs 目录（例如：python -m http.server 8000 -d docs）。";
+      els.emptyState.querySelector("h2").textContent = t("load.errorTitle");
+      els.emptyState.querySelector("p").textContent = t("load.errorBody");
       els.emptyReset.hidden = true;
     }
   }
@@ -137,28 +292,31 @@
     const frag = document.createDocumentFragment();
 
     frag.appendChild(
-      statNode(`共 <strong>${state.pets.length.toLocaleString()}</strong> 只宠物`, true)
+      statNode(t("stats.total", { count: formatNumber(state.pets.length) }), true)
     );
     frag.appendChild(
-      statNode(`来源 <strong>${okSources.length}</strong> 个`, true)
+      statNode(t("stats.sources", { count: formatNumber(okSources.length) }), true)
     );
     if (data.generatedAt) {
       const date = new Date(data.generatedAt);
       const label = Number.isNaN(date.getTime())
         ? data.generatedAt
         : date.toISOString().slice(0, 10);
-      frag.appendChild(statNode(`更新于 <strong>${escapeHtml(label)}</strong>`, true));
+      frag.appendChild(statNode(t("stats.updated", { date: escapeHtml(label) }), true));
     }
     for (const source of sources) {
       if (source.count > 0) continue;
-      const reason =
+      const reasonKey =
         source.status === "unreachable"
-          ? "站点不可达"
+          ? "reason.unreachable"
           : source.status === "empty"
-            ? "未找到宠物"
-            : "抓取失败";
+            ? "reason.empty"
+            : "reason.error";
       const node = statNode(
-        `⚠ ${escapeHtml(source.id)} 未抓取到数据（${reason}）`,
+        t("stats.warn", {
+          source: escapeHtml(source.id),
+          reason: escapeHtml(t(reasonKey)),
+        }),
         true
       );
       node.classList.add("warn");
@@ -171,17 +329,16 @@
       const name = escapeHtml(s.name);
       const count =
         s.count > 0
-          ? `（${s.count}）`
+          ? t("footer.count", { count: formatNumber(s.count) })
           : s.status === "empty"
-            ? "（暂无数据）"
-            : "（抓取失败）";
+            ? t("footer.noData")
+            : t("footer.failed");
       if (s.home) {
         return `<a href="${escapeHtml(s.home)}" target="_blank" rel="noopener noreferrer">${name}</a>${count}`;
       }
       return `${name}${count}`;
     });
-    els.footerMeta.innerHTML =
-      `数据汇总自：${footerParts.join(" · ")}。仅收录名称、精灵图地址、页面地址与分类。`;
+    els.footerMeta.innerHTML = t("footer.template", { sources: footerParts.join(" · ") });
   }
 
   function statNode(html, allowHtml) {
@@ -206,7 +363,7 @@
       if (state.source === id) btn.classList.add("active");
       if (disabled) {
         btn.disabled = true;
-        btn.title = "抓取时该站点不可达";
+        btn.title = t("source.unavailable");
       }
       const dot = document.createElement("span");
       dot.className = "dot";
@@ -214,12 +371,12 @@
       text.textContent = label;
       const badge = document.createElement("span");
       badge.className = "count";
-      badge.textContent = count.toLocaleString();
+      badge.textContent = formatNumber(count);
       btn.append(dot, text, badge);
       frag.appendChild(btn);
     };
 
-    addTab("all", "全部来源", state.pets.length, false);
+    addTab("all", t("source.all"), state.pets.length, false);
     for (const source of state.data.sources || []) {
       if (source.count > 0) {
         addTab(source.id, source.name, source.count, false);
@@ -240,12 +397,12 @@
   // ---------------------------------------------------------- categories
   function splitCategory(cat) {
     const index = cat.indexOf(": ");
-    if (index < 0) return { group: "其他", value: cat };
+    if (index < 0) return { group: "Other", value: cat };
     return { group: cat.slice(0, index), value: cat.slice(index + 2) };
   }
 
-  // Chips only show the leaf name: "Category: Anime / Pokemon" -> "Pokemon",
-  // "Kind: character" -> "character". The full category stays in data-category/title.
+  // Categories are stored as top-level buckets ("Category: Anime", "Kind: creature").
+  // categoryLabel still tolerates legacy slash paths by showing the leaf name.
   function categoryLabel(cat) {
     const { value } = splitCategory(cat);
     const slash = value.lastIndexOf("/");
@@ -266,7 +423,7 @@
     select.innerHTML = "";
     const allOption = document.createElement("option");
     allOption.value = "all";
-    allOption.textContent = "全部分类";
+    allOption.textContent = t("category.all");
     select.appendChild(allOption);
 
     const groupNames = [...groups.keys()].sort((a, b) => {
@@ -280,12 +437,13 @@
       const items = groups.get(group) || [];
       if (group === "Tag" && items.length > DROPDOWN_GROUP_LIMIT) continue;
       const optgroup = document.createElement("optgroup");
-      optgroup.label = group;
+      optgroup.label = groupLabel(group);
+      optgroup.dataset.group = group;
       items.sort((a, b) => b.count - a.count || a.value.localeCompare(b.value));
       for (const item of items) {
         const option = document.createElement("option");
         option.value = item.cat;
-        option.textContent = `${item.value} (${item.count})`;
+        option.textContent = `${item.value} (${formatNumber(item.count)})`;
         optgroup.appendChild(option);
       }
       select.appendChild(optgroup);
@@ -299,17 +457,18 @@
     if ([...select.options].some((o) => o.value === cat)) return;
     const { group, value } = splitCategory(cat);
     let optgroup = [...select.querySelectorAll("optgroup")].find(
-      (g) => g.label === group
+      (g) => g.dataset.group === group
     );
     if (!optgroup) {
       optgroup = document.createElement("optgroup");
-      optgroup.label = group;
+      optgroup.label = groupLabel(group);
+      optgroup.dataset.group = group;
       select.appendChild(optgroup);
     }
     const option = document.createElement("option");
     const count = state.categoryCounts.get(cat) || 0;
     option.value = cat;
-    option.textContent = `${value} (${count})`;
+    option.textContent = `${value} (${formatNumber(count)})`;
     optgroup.appendChild(option);
   }
 
@@ -426,17 +585,21 @@
       const btn = document.createElement("button");
       btn.type = "button";
       btn.dataset.remove = type;
-      btn.setAttribute("aria-label", `移除筛选：${label}`);
+      btn.setAttribute("aria-label", t("active.remove", { label }));
       btn.innerHTML =
         '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>';
       pill.appendChild(btn);
       frag.appendChild(pill);
     };
 
-    if (state.query.trim()) add("query", `搜索：${state.query.trim()}`);
-    if (state.source !== "all") add("source", `来源：${sourceName(state.source)}`);
+    if (state.query.trim()) {
+      add("query", t("active.search", { value: state.query.trim() }));
+    }
+    if (state.source !== "all") {
+      add("source", t("active.source", { name: sourceName(state.source) }));
+    }
     if (state.category !== "all") {
-      add("category", `分类：${categoryLabel(state.category)}`);
+      add("category", t("active.category", { label: categoryLabel(state.category) }));
     }
     els.activeRow.replaceChildren(frag);
     const hasFilters =
@@ -460,7 +623,7 @@
     thumb.style.setProperty("--rows", layout.rows);
 
     const img = document.createElement("img");
-    img.alt = `${pet.name} 精灵图`;
+    img.alt = t("img.alt", { name: pet.name });
     img.loading = large ? "eager" : "lazy";
     img.decoding = "async";
     img.draggable = false;
@@ -513,7 +676,7 @@
     btn.className = "chip" + (extraClass ? ` ${extraClass}` : "");
     btn.dataset.category = cat;
     btn.textContent = categoryLabel(cat);
-    btn.title = `筛选分类：${cat}`;
+    btn.title = t("chip.filterTitle", { cat });
     return btn;
   }
 
@@ -527,8 +690,8 @@
     thumbBtn.type = "button";
     thumbBtn.className = "thumb-btn";
     thumbBtn.dataset.action = "preview";
-    thumbBtn.title = "点击查看大图";
-    thumbBtn.setAttribute("aria-label", `查看 ${pet.name} 的精灵图`);
+    thumbBtn.title = t("card.viewTitle");
+    thumbBtn.setAttribute("aria-label", t("card.viewAria", { name: pet.name }));
     thumbBtn.appendChild(makeThumb(pet, false));
 
     const body = document.createElement("div");
@@ -552,7 +715,7 @@
     if (cats.length === 0) {
       const none = document.createElement("span");
       none.className = "chip more";
-      none.textContent = "未分类";
+      none.textContent = t("uncategorized");
       catList.appendChild(none);
     } else {
       const visible = cats.slice(0, 3);
@@ -578,13 +741,13 @@
     open.target = "_blank";
     open.rel = "noopener noreferrer";
     open.innerHTML =
-      '打开页面<svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3h7v7"/><path d="M10 14 21 3"/><path d="M21 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5"/></svg>';
+      `${escapeHtml(t("card.open"))}<svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3h7v7"/><path d="M10 14 21 3"/><path d="M21 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5"/></svg>`;
 
     const copyUrl = document.createElement("button");
     copyUrl.type = "button";
     copyUrl.className = "btn";
     copyUrl.dataset.action = "copy-url";
-    copyUrl.textContent = "复制地址";
+    copyUrl.textContent = t("card.copyUrl");
     copyUrl.title = pet.url;
 
     actions.append(open, copyUrl);
@@ -611,24 +774,27 @@
     const remaining = total - state.rendered;
 
     if (total === 0) {
-      els.resultsInfo.textContent = "没有匹配的宠物";
+      els.resultsInfo.textContent = t("results.none");
     } else if (remaining > 0) {
-      els.resultsInfo.textContent = `共 ${total.toLocaleString()} 只 · 已显示 ${state.rendered.toLocaleString()} 只`;
+      els.resultsInfo.textContent = t("results.partial", {
+        total: formatNumber(total),
+        shown: formatNumber(state.rendered),
+      });
     } else {
-      els.resultsInfo.textContent = `共 ${total.toLocaleString()} 只 · 已全部显示`;
+      els.resultsInfo.textContent = t("results.all", { total: formatNumber(total) });
     }
 
     els.emptyState.hidden = total !== 0;
     els.grid.hidden = total === 0;
     els.loadMore.hidden = remaining === 0;
-    els.loadMore.textContent = `加载更多（还有 ${remaining.toLocaleString()} 只）`;
+    els.loadMore.textContent = t("loadMore", { remaining: formatNumber(remaining) });
     els.endNote.hidden = remaining !== 0 || total === 0;
-    els.endCount.textContent = total.toLocaleString();
+    els.endCount.textContent = formatNumber(total);
   }
 
   // ---------------------------------------------------------------- modal
-  function openModal(pet) {
-    state.lastFocus = document.activeElement;
+  function fillModal(pet) {
+    state.modalPet = pet;
     els.modalTitle.textContent = pet.name;
     els.modalSource.textContent = sourceName(pet.source);
     els.modalSource.className = `badge ${pet.source}`;
@@ -638,7 +804,7 @@
     if (cats.length === 0) {
       const none = document.createElement("span");
       none.className = "chip more";
-      none.textContent = "未分类";
+      none.textContent = t("uncategorized");
       catsFrag.appendChild(none);
     } else {
       for (const cat of cats) {
@@ -654,6 +820,11 @@
     els.modalSpriteLink.href = pet.sprite;
 
     els.modalThumb.replaceChildren(makeThumb(pet, true));
+  }
+
+  function openModal(pet) {
+    state.lastFocus = document.activeElement;
+    fillModal(pet);
     els.modal.hidden = false;
     document.body.style.overflow = "hidden";
     els.modal.querySelector(".modal-close").focus();
@@ -662,6 +833,7 @@
   function closeModal() {
     if (els.modal.hidden) return;
     els.modal.hidden = true;
+    state.modalPet = null;
     document.body.style.overflow = "";
     if (state.lastFocus && typeof state.lastFocus.focus === "function") {
       state.lastFocus.focus();
@@ -698,7 +870,7 @@
         copied = false;
       }
     }
-    showToast(copied ? successMessage || "已复制" : "复制失败，请手动复制");
+    showToast(copied ? successMessage || t("toast.copied") : t("toast.copyFailed"));
   }
 
   function showToast(message) {
@@ -712,6 +884,11 @@
 
   // -------------------------------------------------------------- events
   function bindEvents() {
+    els.langSelect.addEventListener("change", () => {
+      setLanguage(els.langSelect.value);
+    });
+    els.themeToggle.addEventListener("click", toggleTheme);
+
     els.search.addEventListener("input", () => {
       const value = els.search.value;
       els.clearSearch.hidden = !value;
@@ -780,7 +957,7 @@
       if (!pet) return;
       if (action.dataset.action === "preview") openModal(pet);
       else if (action.dataset.action === "copy-url") {
-        copyText(pet.url, "已复制页面地址");
+        copyText(pet.url, t("toast.pageCopied"));
       }
     });
 
@@ -801,7 +978,12 @@
         const input = $(copyBtn.dataset.copyTarget);
         if (input) {
           input.select();
-          copyText(input.value, copyBtn.dataset.copyTarget === "modalUrl" ? "已复制页面地址" : "已复制精灵图地址");
+          copyText(
+            input.value,
+            copyBtn.dataset.copyTarget === "modalUrl"
+              ? t("toast.pageCopied")
+              : t("toast.spriteCopied")
+          );
         }
       }
     });
