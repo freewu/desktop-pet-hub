@@ -25,9 +25,24 @@
   - `petdex`：`preview.webp`（1152×208，横向 6 帧）。
 - 精灵图帧布局：`petscodex` / `codexpets.org` 为 8 列整表（1536×1872，部分为 1536×2288 共 11 行），前端会根据图片实际高度自动推算行数；`petdex` 预览为 6×1 帧；`codex-pets-net` 预览为单帧。
 
+## 使用 just 管理
+
+项目常用操作统一通过 [just](https://just.systems/) 执行：
+
+```bash
+just --list                # 查看所有命令
+just scrape                # 抓取全部来源，更新 docs/data/pets.json
+just scrape-source petdex  # 只抓取指定来源（逗号分隔）
+just serve                 # 本地预览展示页（默认 8000 端口）
+just check                 # 语法检查 + 数据完整性校验
+just push "feat: xxx"      # 提交全部改动并推送到远程 origin
+```
+
+开发约定见 `AGENTS.md`：每次开发完成后必须通过 `just push "<type>: <summary>"` 提交并推送到远程。
+
 ## 运行采集脚本
 
-环境要求：Python 3.10+，`requests`（仅标准库之外的一个依赖）。
+环境要求：Python 3.10+，`requests`（仅标准库之外的一个依赖）；使用 `just` 命令还需要安装 just。
 
 ```bash
 pip install requests
@@ -114,6 +129,8 @@ desktop-pet-hub/
 │  ├─ app.js             # 加载/筛选/分页/弹窗/复制/URL 状态
 │  └─ data/
 │     └─ pets.json       # 采集结果（约 3.8 MB）
+├─ justfile              # just 任务定义（scrape / serve / check / push）
+├─ AGENTS.md             # 协作约定（含开发完成必须 commit + push）
 ├─ .gitignore
 ├─ LICENSE
 └─ README.md
