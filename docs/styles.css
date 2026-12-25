@@ -62,6 +62,8 @@
   --badge-xorg-fg: #ffa8c2;
   --badge-app-bg: #433719;
   --badge-app-fg: #f4d57a;
+  --badge-codingpets-bg: #173d2b;
+  --badge-codingpets-fg: #86e6a8;
   --chip-kind-bg: #25294a;
   --chip-kind-fg: #b4bbff;
   --chip-vibe-bg: #422d1a;
@@ -128,6 +130,8 @@ html[data-theme="light"] {
   --badge-xorg-fg: #993253;
   --badge-app-bg: #faf0d2;
   --badge-app-fg: #7e5f10;
+  --badge-codingpets-bg: #e0f6e8;
+  --badge-codingpets-fg: #1c7a48;
   --chip-kind-bg: #eef0fb;
   --chip-kind-fg: #4b4f96;
   --chip-vibe-bg: #fdf0e3;
@@ -547,6 +551,10 @@ html[data-theme="light"] .icon-sun {
   background: #e0b43a;
 }
 
+.tab[data-source="codingpets"] .dot {
+  background: #3fbf7f;
+}
+
 .reset-btn {
   padding: 7px 12px;
   border: 1px dashed var(--line-strong);
@@ -807,6 +815,11 @@ html[data-theme="light"] .icon-sun {
 .badge.codexpets-app {
   background: var(--badge-app-bg);
   color: var(--badge-app-fg);
+}
+
+.badge.codingpets {
+  background: var(--badge-codingpets-bg);
+  color: var(--badge-codingpets-fg);
 }
 
 .cat-list {

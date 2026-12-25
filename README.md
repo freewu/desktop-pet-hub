@@ -1,6 +1,6 @@
 # desktop-pet-hub
 
-汇总 Codex 桌面宠物（desktop pet）图鉴：用 Python 采集 7 个宠物站点的名称、精灵图地址、详情页地址和分类，并提供一个纯静态的 `docs/` 展示页（搜索、按来源/分类筛选、跳转原页面、复制地址）。
+汇总 Codex 桌面宠物（desktop pet）图鉴：用 Python 采集 8 个宠物站点的名称、精灵图地址、详情页地址和分类，并提供一个纯静态的 `docs/` 展示页（搜索、按来源/分类筛选、跳转原页面、复制地址）。
 
 ## 相关项目
 
@@ -8,7 +8,7 @@
 
 ## 数据来源
 
-当前收录 **12,496** 只宠物（数据生成于 2026-12-23）：
+当前收录 **12,528** 只宠物（数据生成于 2026-12-25）：
 
 | 来源 | 站点 | 数量 | 抓取方式 |
 | --- | --- | ---: | --- |
@@ -19,6 +19,7 @@
 | `codexpets-net` | [codexpets.net/gallery](https://codexpets.net/gallery) | 866 | 解析 Next.js gallery 页的 RSC flight 数据（`?page=N`，每页 24 条） |
 | `codex-pets-org` | [codex-pets.org/pets/](https://codex-pets.org/pets/) | 832 | 解析首页引用的 JS bundle 内嵌 catalog 数组（JS 字面量解析，支持反引号字符串） |
 | `codexpets-app` | [codexpets.app](https://www.codexpets.app/) | 85 | 查询 Firebase Firestore 公开 REST API（`pets` 集合中 `status == approved`） |
+| `codingpets` | [codingpets.com](https://codingpets.com/) | 32 | 查询站点公开的 Convex HTTP API（`pets:list`） |
 
 说明：
 
@@ -30,9 +31,9 @@
   - `codex-pets-net`：`poster.webp`（192×208 单帧静态图，加载快）；精灵图地址指向完整 `spritesheet.webp`；
   - `codexpets.org`：多数站内 `preview.webp` 404，因此直接使用 `spritesheet.webp`；
   - `petdex`：`preview.webp`（1152×208，横向 6 帧）；
-  - `codexpets-net` / `codex-pets-org` / `codexpets-app`：站点未提供轻量海报图或海报图与整表同源，直接用 8 列整表 spritesheet 作为 `preview`（`codex-pets-org` 的 `assets.codex-pet.org` 在部分网络环境会返回 403，仍保留原始地址）。
-- 精灵图帧布局：`petscodex` / `codexpets.org` / `codexpets-net` / `codex-pets-org` / `codexpets-app` 为 8 列整表（1536×1872，部分为 1536×2288 共 11 行），前端会根据图片实际高度自动推算行数；`petdex` 预览为 6×1 帧；`codex-pets-net` 预览为单帧。
-- 新来源分类规则：`codexpets-net` 使用站点标签作 `Tag`；`codex-pets-org` 使用站点大分类作 `Category`、物种作 `Kind`、其余作 `Tag`（过滤 `Codex Pet` / `Spritesheet` / `Codex Pets Net` 等来源标记标签，以及与物种重复的标签）；`codexpets-app` 使用站点标签作 `Tag`。
+  - `codexpets-net` / `codex-pets-org` / `codexpets-app` / `codingpets`：站点未提供轻量海报图或海报图与整表同源，直接用 8 列整表 spritesheet 作为 `preview`（`codex-pets-org` 的 `assets.codex-pet.org` 在部分网络环境会返回 403，仍保留原始地址）。
+- 精灵图帧布局：`petscodex` / `codexpets.org` / `codexpets-net` / `codex-pets-org` / `codexpets-app` / `codingpets` 为 8 列整表（1536×1872，部分为 1536×2288 共 11 行），前端会根据图片实际高度自动推算行数；`petdex` 预览为 6×1 帧；`codex-pets-net` 预览为单帧。
+- 新来源分类规则：`codexpets-net` 使用站点标签作 `Tag`；`codex-pets-org` 使用站点大分类作 `Category`、物种作 `Kind`、其余作 `Tag`（过滤 `Codex Pet` / `Spritesheet` / `Codex Pets Net` 等来源标记标签，以及与物种重复的标签）；`codexpets-app` / `codingpets` 使用站点标签作 `Tag`。
 
 ## 使用 just 管理
 
@@ -58,7 +59,7 @@ pip install requests
 python scripts/scrape_pets.py
 ```
 
-默认会依次采集全部 7 个站点并写入 `docs/data/pets.json`；网络不稳定时会自动重试（单请求 + 整源重试）。完整运行约 5–7 分钟。
+默认会依次采集全部 8 个站点并写入 `docs/data/pets.json`；网络不稳定时会自动重试（单请求 + 整源重试）。完整运行约 5–7 分钟。
 
 常用参数：
 
@@ -70,7 +71,9 @@ python scripts/scrape_pets.py --sources petscodex,petdex
 python scripts/scrape_pets.py --output docs/data/pets.json --timeout 30
 ```
 
-可选来源 id：`petscodex`、`codex-pets-net`、`codexpets-org`、`petdex`、`codexpets-net`、`codex-pets-org`、`codexpets-app`。
+可选来源 id：`petscodex`、`codex-pets-net`、`codexpets-org`、`petdex`、`codexpets-net`、`codex-pets-org`、`codexpets-app`、`codingpets`。
+
+只抓取部分来源时会与已有输出合并，保留未抓取来源的旧数据。
 
 ### 数据格式
 
@@ -120,7 +123,7 @@ python -m http.server 8000 -d docs
 - 搜索名称 / 分类 / URL（多词空格分隔，AND 匹配，名称命中优先排序）；
 - 来源 tab 切换，分类下拉框（按 Category / Kind / Vibe 分组，分组名随语言本地化；Tag 过多时不进下拉，可在卡片/详情里点 chip 筛选）；
 - 分类 chip、来源、搜索词均可组合，状态同步到 URL：`?q=`、`?source=`、`?cat=`，刷新或分享链接可恢复；
-- 卡片悬停播放首行动画（8 列整表来源：`petscodex` / `codexpets.org` / `codexpets-net` / `codex-pets-org` / `codexpets-app`；`petdex` 为 6 帧预览；`codex-pets-net` 为静态 poster）；
+- 卡片悬停播放首行动画（8 列整表来源：`petscodex` / `codexpets.org` / `codexpets-net` / `codex-pets-org` / `codexpets-app` / `codingpets`；`petdex` 为 6 帧预览；`codex-pets-net` 为静态 poster）；
 - 每页 48 只，滚动到底自动加载或点击「加载更多」；
 - 卡片「打开页面」跳转原详情页，「复制地址」复制详情页 URL；
 - 点击缩略图打开详情弹窗：大图预览、分类、页面地址 / 精灵图地址复制、打开原页面 / 查看原图。
@@ -132,7 +135,7 @@ python -m http.server 8000 -d docs
 ```
 desktop-pet-hub/
 ├─ scripts/
-│  └─ scrape_pets.py     # 7 站点的采集与合并脚本
+│  └─ scrape_pets.py     # 8 站点的采集与合并脚本
 ├─ docs/
 │  ├─ index.html         # 展示页
 │  ├─ styles.css         # 深色（默认）/ 浅色主题、精灵图动画、响应式

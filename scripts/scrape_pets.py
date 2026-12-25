@@ -16,6 +16,7 @@ Sources:
   * https://codexpets.net/gallery   (Next.js gallery pages, RSC payload)
   * https://codex-pets.org/pets/    (catalog object embedded in JS bundle)
   * https://www.codexpets.app/      (public Firebase Firestore query)
+  * https://codingpets.com/         (public Convex pets:list query)
 """
 
 from __future__ import annotations
@@ -83,6 +84,12 @@ SOURCES = [
         "name": "CodexPets.app",
         "home": "https://www.codexpets.app/",
         "note": "Community shelf of animated Codex pets.",
+    },
+    {
+        "id": "codingpets",
+        "name": "Coding Pets",
+        "home": "https://codingpets.com/",
+        "note": "Community gallery of free animated Codex pets.",
     },
 ]
 
@@ -1092,6 +1099,72 @@ def scrape_codexpets_app(session: requests.Session, timeout: int) -> list[dict[s
 
 
 # --------------------------------------------------------------------------- #
+# codingpets.com
+# --------------------------------------------------------------------------- #
+def scrape_codingpets(session: requests.Session, timeout: int) -> list[dict[str, Any]]:
+    base = "https://codingpets.com"
+    home = request_with_retries(session, "GET", f"{base}/", timeout=timeout, attempts=6)
+    home.raise_for_status()
+    html = home.content.decode("utf-8", "replace")
+
+    match = re.search(r"https://([a-z0-9-]+\.convex\.cloud)", html)
+    if not match:
+        raise ValueError("codingpets.com: Convex deployment URL not found")
+    convex_base = f"https://{match.group(1)}"
+
+    response = request_with_retries(
+        session,
+        "POST",
+        f"{convex_base}/api/query",
+        json={"path": "pets:list", "args": {}, "format": "json"},
+        headers={**HEADERS, "Accept": "application/json"},
+        timeout=timeout,
+        attempts=6,
+    )
+    response.raise_for_status()
+    payload = response.json()
+    if not isinstance(payload, dict) or payload.get("status") != "success":
+        raise RuntimeError(
+            f"codingpets.com: Convex query failed ({payload.get('status') if isinstance(payload, dict) else 'invalid response'})"
+        )
+    items = payload.get("value")
+    if not isinstance(items, list):
+        raise ValueError("codingpets.com: Convex pets:list payload is not a list")
+
+    pets: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    for item in items:
+        if not isinstance(item, dict):
+            continue
+        slug = str(item.get("slug") or "").strip()
+        if not slug or slug in seen:
+            continue
+        sprite = str(item.get("spritesheet_url") or "").strip()
+        if not sprite:
+            continue
+        seen.add(slug)
+
+        cats = [
+            category("Tag", str(tag).strip())
+            for tag in (item.get("tags") or [])
+            if str(tag).strip()
+        ]
+        pets.append(
+            {
+                "source": "codingpets",
+                "name": str(item.get("name") or slug).strip(),
+                "sprite": sprite,
+                "preview": sprite,
+                "url": f"{base}/pets/{slug}",
+                "categories": dedupe_categories(cats),
+            }
+        )
+
+    log(f"  codingpets.com: collected {len(pets)} pets")
+    return pets
+
+
+# --------------------------------------------------------------------------- #
 # Main
 # --------------------------------------------------------------------------- #
 SCRAPERS = {
@@ -1102,6 +1175,7 @@ SCRAPERS = {
     "codexpets-net": scrape_codexpets_net,
     "codex-pets-org": scrape_codex_pets_org,
     "codexpets-app": scrape_codexpets_app,
+    "codingpets": scrape_codingpets,
 }
 
 
@@ -1145,12 +1219,29 @@ def main() -> int:
     session = requests.Session()
     session.headers.update(HEADERS)
 
-    all_pets: list[dict[str, Any]] = []
+    existing_sources: dict[str, dict[str, Any]] = {}
+    existing_pets: dict[str, list[dict[str, Any]]] = {}
+    if args.sources != "all" and args.output.exists():
+        try:
+            existing = json.loads(args.output.read_text(encoding="utf-8"))
+            existing_sources = {
+                s["id"]: s for s in existing.get("sources", []) if isinstance(s, dict) and s.get("id")
+            }
+            for pet in existing.get("pets", []):
+                if isinstance(pet, dict) and pet.get("source"):
+                    existing_pets.setdefault(pet["source"], []).append(pet)
+        except Exception as exc:
+            log(f"could not read existing output for merge ({exc}); ignoring")
+
+    collected_pets: dict[str, list[dict[str, Any]]] = {}
     source_status: dict[str, dict[str, Any]] = {}
 
     for source in SOURCES:
         sid = source["id"]
         if sid not in requested:
+            if sid in existing_sources:
+                source_status[sid] = existing_sources[sid]
+                collected_pets[sid] = existing_pets.get(sid, [])
             continue
         log(f"[{sid}] scraping {source['home']}")
         pets: list[dict[str, Any]] = []
@@ -1170,7 +1261,7 @@ def main() -> int:
                     log(f"  {sid}: retrying whole source in {delay}s")
                     time.sleep(delay)
                     reset_connections(session)
-        all_pets.extend(pets)
+        collected_pets[sid] = pets
         source_status[sid] = {
             **source,
             "count": len(pets),
@@ -1179,6 +1270,11 @@ def main() -> int:
         }
 
     sources_out = [source_status[s["id"]] for s in SOURCES if s["id"] in source_status]
+    all_pets = [
+        pet
+        for s in SOURCES
+        for pet in collected_pets.get(s["id"], [])
+    ]
     output = {
         "generatedAt": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "totalCount": len(all_pets),

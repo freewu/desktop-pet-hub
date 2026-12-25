@@ -10,10 +10,10 @@ window.PET_HUB_I18N = {
     en: {
       "meta.title": "Desktop Pet Hub · Codex Pets Index",
       "meta.description":
-        "Browse 12,000+ Codex desktop pets from seven sites. Search, filter by source and category, open the original page, or copy sprite and page URLs.",
+        "Browse 12,000+ Codex desktop pets from eight sites. Search, filter by source and category, open the original page, or copy sprite and page URLs.",
       "hero.subtitle": "Index",
       "hero.lead":
-        "A unified gallery of <strong>Codex desktop pets</strong> collected from seven sites. Find a pet, preview its sprite, open the original page, or copy the address in one click.",
+        "A unified gallery of <strong>Codex desktop pets</strong> collected from eight sites. Find a pet, preview its sprite, open the original page, or copy the address in one click.",
       "lang.label": "Language",
       "theme.toLight": "Switch to light mode",
       "theme.toDark": "Switch to dark mode",
@@ -91,10 +91,10 @@ window.PET_HUB_I18N = {
     "zh-Hans": {
       "meta.title": "Desktop Pet Hub · Codex Pets 汇总",
       "meta.description":
-        "浏览来自 7 个站点的 12,000+ Codex 桌面宠物，支持搜索、按来源和分类筛选、打开原页面以及复制地址。",
+        "浏览来自 8 个站点的 12,000+ Codex 桌面宠物，支持搜索、按来源和分类筛选、打开原页面以及复制地址。",
       "hero.subtitle": "汇总索引",
       "hero.lead":
-        "汇总来自七个站点的 <strong>Codex 桌面宠物</strong>。找宠物、预览精灵图、打开原页面，或一键复制地址。",
+        "汇总来自八个站点的 <strong>Codex 桌面宠物</strong>。找宠物、预览精灵图、打开原页面，或一键复制地址。",
       "lang.label": "语言",
       "theme.toLight": "切换到浅色模式",
       "theme.toDark": "切换到深色模式",
@@ -169,10 +169,10 @@ window.PET_HUB_I18N = {
     "zh-Hant": {
       "meta.title": "Desktop Pet Hub · Codex Pets 彙整索引",
       "meta.description":
-        "瀏覽來自 7 個站點的 12,000+ Codex 桌面寵物，支援搜尋、依來源與分類篩選、開啟原頁面以及複製網址。",
+        "瀏覽來自 8 個站點的 12,000+ Codex 桌面寵物，支援搜尋、依來源與分類篩選、開啟原頁面以及複製網址。",
       "hero.subtitle": "彙整索引",
       "hero.lead":
-        "彙整來自七個站點的 <strong>Codex 桌面寵物</strong>。尋找寵物、預覽精靈圖、開啟原頁面，或一鍵複製網址。",
+        "彙整來自八個站點的 <strong>Codex 桌面寵物</strong>。尋找寵物、預覽精靈圖、開啟原頁面，或一鍵複製網址。",
       "lang.label": "語言",
       "theme.toLight": "切換到淺色模式",
       "theme.toDark": "切換到深色模式",
@@ -247,10 +247,10 @@ window.PET_HUB_I18N = {
     ja: {
       "meta.title": "Desktop Pet Hub · Codex Pets インデックス",
       "meta.description":
-        "7 つのサイトから集めた 12,000 匹以上の Codex デスクトップペットを閲覧。検索、ソース・カテゴリでの絞り込み、元ページを開く、URL のコピーに対応。",
+        "8 つのサイトから集めた 12,000 匹以上の Codex デスクトップペットを閲覧。検索、ソース・カテゴリでの絞り込み、元ページを開く、URL のコピーに対応。",
       "hero.subtitle": "インデックス",
       "hero.lead":
-        "7 つのサイトから集めた <strong>Codex デスクトップペット</strong>の統合ギャラリー。ペットを探し、スプライトをプレビューし、元ページを開いたり URL をコピーしたりできます。",
+        "8 つのサイトから集めた <strong>Codex デスクトップペット</strong>の統合ギャラリー。ペットを探し、スプライトをプレビューし、元ページを開いたり URL をコピーしたりできます。",
       "lang.label": "言語",
       "theme.toLight": "ライトモードに切り替え",
       "theme.toDark": "ダークモードに切り替え",
@@ -327,10 +327,10 @@ window.PET_HUB_I18N = {
     es: {
       "meta.title": "Desktop Pet Hub · Índice de Codex Pets",
       "meta.description":
-        "Explora más de 12.000 mascotas de escritorio Codex de siete galerías. Busca, filtra por fuente y categoría, abre la página original o copia las URL del sprite y de la página.",
+        "Explora más de 12.000 mascotas de escritorio Codex de ocho galerías. Busca, filtra por fuente y categoría, abre la página original o copia las URL del sprite y de la página.",
       "hero.subtitle": "Índice",
       "hero.lead":
-        "Una galería unificada de <strong>mascotas de escritorio Codex</strong> recopiladas de siete sitios. Encuentra una mascota, previsualiza su sprite, abre la página original o copia la dirección con un clic.",
+        "Una galería unificada de <strong>mascotas de escritorio Codex</strong> recopiladas de ocho sitios. Encuentra una mascota, previsualiza su sprite, abre la página original o copia la dirección con un clic.",
       "lang.label": "Idioma",
       "theme.toLight": "Cambiar a modo claro",
       "theme.toDark": "Cambiar a modo oscuro",

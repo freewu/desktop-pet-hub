@@ -13,6 +13,7 @@
     "codexpets-net": { cols: 8, rows: 9 },
     "codex-pets-org": { cols: 8, rows: 9 },
     "codexpets-app": { cols: 8, rows: 9 },
+    codingpets: { cols: 8, rows: 9 },
   };
   const FALLBACK_SHEET_LAYOUT = { cols: 8, rows: 9 };
   const SOURCE_FALLBACK_NAMES = {
@@ -23,6 +24,7 @@
     "codexpets-net": "CodexPets.net",
     "codex-pets-org": "Codex-Pets.org",
     "codexpets-app": "CodexPets.app",
+    codingpets: "Coding Pets",
   };
   const SOURCE_SHORT_NAMES = {
     petscodex: "PetsCodex",
@@ -32,6 +34,7 @@
     "codexpets-net": "CP.net",
     "codex-pets-org": "CP.org",
     "codexpets-app": "CP.app",
+    codingpets: "CodingPets",
   };
   const DROPDOWN_GROUP_LIMIT = 120;
 
