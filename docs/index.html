@@ -92,13 +92,14 @@
             <span data-i18n="category.label">Category</span>
             <select id="categorySelect" aria-label="Filter by category" data-i18n-aria-label="category.selectAria"></select>
           </label>
+          <label class="new-check">
+            <input id="newFilter" type="checkbox" />
+            <span id="newFilterLabel">New pets</span>
+          </label>
         </div>
         <div class="source-row">
           <div class="tabs" id="sourceTabs" role="tablist" aria-label="Filter by source" data-i18n-aria-label="source.tabsAria"></div>
-          <div class="source-actions">
-            <button id="newFilter" class="new-toggle" type="button" aria-pressed="false" hidden>New pets</button>
-            <button id="resetFilters" class="reset-btn" type="button" hidden data-i18n="reset.button">Reset filters</button>
-          </div>
+          <button id="resetFilters" class="reset-btn" type="button" hidden data-i18n="reset.button">Reset filters</button>
         </div>
         <div class="active-row" id="activeRow"></div>
       </section>

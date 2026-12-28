@@ -585,32 +585,33 @@ html[data-theme="light"] .icon-sun {
   background: #3fbf7f;
 }
 
-.source-actions {
-  display: flex;
+.new-check {
+  display: inline-flex;
   align-items: center;
   gap: 8px;
-}
-
-.new-toggle {
-  padding: 7px 12px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: var(--control-bg);
+  height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 13px;
+  background: var(--input-bg);
   color: var(--ink-2);
-  font-size: 12px;
-  font-weight: 500;
-  transition: border-color 0.15s, background 0.15s, color 0.15s;
+  font-size: 12.5px;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
 }
 
-.new-toggle:hover {
-  border-color: var(--line-strong);
+.new-check:hover {
+  border-color: var(--accent);
   color: var(--ink);
 }
 
-.new-toggle.active {
-  border-color: var(--solid-bg);
-  background: var(--solid-bg);
-  color: var(--solid-ink);
+.new-check input[type="checkbox"] {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
 }
 
 .reset-btn {

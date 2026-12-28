@@ -83,6 +83,7 @@
       "categorySelect",
       "sourceTabs",
       "newFilter",
+      "newFilterLabel",
       "resetFilters",
       "activeRow",
       "resultsInfo",
@@ -613,10 +614,10 @@
       (count, pet) => count + (pet.isNew ? 1 : 0),
       0
     );
-    els.newFilter.hidden = newCount === 0;
-    els.newFilter.textContent = t("filter.new", { count: formatNumber(newCount) });
-    els.newFilter.classList.toggle("active", state.onlyNew);
-    els.newFilter.setAttribute("aria-pressed", String(state.onlyNew));
+    els.newFilter.checked = state.onlyNew;
+    els.newFilterLabel.textContent = t("filter.new", {
+      count: formatNumber(newCount),
+    });
     const statToggle = els.stats.querySelector(".stat-new.toggle");
     if (statToggle) {
       statToggle.classList.toggle("active", state.onlyNew);
@@ -992,8 +993,8 @@
       applyFilters();
     });
 
-    els.newFilter.addEventListener("click", () => {
-      state.onlyNew = !state.onlyNew;
+    els.newFilter.addEventListener("change", () => {
+      state.onlyNew = els.newFilter.checked;
       applyFilters();
     });
 
