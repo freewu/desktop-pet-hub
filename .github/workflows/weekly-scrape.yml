@@ -1,0 +1,65 @@
+name: Weekly Pet Scrape
+
+on:
+  schedule:
+    # Every Wednesday 00:00 UTC (08:00 Asia/Shanghai)
+    - cron: "0 0 * * 3"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: weekly-scrape
+  cancel-in-progress: false
+
+jobs:
+  scrape:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: python -m pip install --upgrade pip requests
+
+      - name: Scrape all sources
+        run: python scripts/scrape_pets.py
+
+      - name: Validate data and syntax
+        run: |
+          python -m py_compile scripts/scrape_pets.py
+          node --check docs/i18n.js
+          node --check docs/app.js
+          python - <<'PY'
+          import json
+          d = json.load(open("docs/data/pets.json", encoding="utf-8"))
+          assert d["totalCount"] == len(d["pets"])
+          assert d.get("newCount", 0) == sum(1 for p in d["pets"] if p.get("isNew"))
+          assert all(p["name"] and p["sprite"] and p["url"] for p in d["pets"])
+          assert not any(
+              c.startswith("Category:") and "/" in c
+              for p in d["pets"]
+              for c in p.get("categories", [])
+          )
+          print("OK:", len(d["pets"]), "pets /", d.get("newCount", 0), "new")
+          PY
+
+      - name: Commit and push data update
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/data/pets.json
+          if git diff --cached --quiet; then
+            echo "No data changes to commit."
+            exit 0
+          fi
+          new_count=$(python -c 'import json; print(json.load(open("docs/data/pets.json", encoding="utf-8")).get("newCount", 0))')
+          git commit -m "chore: weekly pet data update (+${new_count} new)"
+          git push

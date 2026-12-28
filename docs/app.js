@@ -59,6 +59,7 @@
     query: "",
     source: "all",
     category: "all",
+    onlyNew: false,
     sourceNames: {},
     byKey: new Map(),
     categoryCounts: new Map(),
@@ -81,6 +82,7 @@
       "clearSearch",
       "categorySelect",
       "sourceTabs",
+      "newFilter",
       "resetFilters",
       "activeRow",
       "resultsInfo",
@@ -231,6 +233,7 @@
     buildStats();
     buildTabs();
     buildCategorySelect();
+    updateNewFilterState();
     renderActiveRow();
     refreshRenderedCards();
     if (!els.modal.hidden && state.modalPet) fillModal(state.modalPet);
@@ -316,6 +319,27 @@
         : date.toISOString().slice(0, 10);
       frag.appendChild(statNode(t("stats.updated", { date: escapeHtml(label) }), true));
     }
+    const newCount =
+      typeof data.newCount === "number"
+        ? data.newCount
+        : state.pets.reduce((count, pet) => count + (pet.isNew ? 1 : 0), 0);
+    const newNode = document.createElement("button");
+    newNode.type = "button";
+    newNode.className = "stat stat-new" + (newCount > 0 ? " toggle" : "");
+    newNode.innerHTML = t("stats.new", { count: formatNumber(newCount) });
+    if (newCount > 0) {
+      newNode.title = t("stats.newTitle");
+      newNode.setAttribute("aria-pressed", String(state.onlyNew));
+      newNode.classList.toggle("active", state.onlyNew);
+      newNode.setAttribute("aria-pressed", String(state.onlyNew));
+      newNode.addEventListener("click", () => {
+        state.onlyNew = !state.onlyNew;
+        applyFilters();
+      });
+    } else {
+      newNode.disabled = true;
+    }
+    frag.appendChild(newNode);
     for (const source of sources) {
       if (source.count > 0) continue;
       const reasonKey =
@@ -490,7 +514,11 @@
     const q = params.get("q") || "";
     const source = params.get("source") || "all";
     const cat = params.get("cat") || "all";
+    const onlyNew = params.get("new");
 
+    state.onlyNew =
+      (onlyNew === "1" || onlyNew === "true") &&
+      state.pets.some((pet) => pet.isNew);
     state.query = q;
     els.search.value = q;
     els.clearSearch.hidden = !q;
@@ -514,6 +542,7 @@
     if (state.query.trim()) params.set("q", state.query.trim());
     if (state.source !== "all") params.set("source", state.source);
     if (state.category !== "all") params.set("cat", state.category);
+    if (state.onlyNew) params.set("new", "1");
     const qs = params.toString();
     const next = `${location.pathname}${qs ? `?${qs}` : ""}${location.hash}`;
     history.replaceState(null, "", next);
@@ -529,6 +558,7 @@
 
     for (const pet of state.pets) {
       if (source !== "all" && pet.source !== source) continue;
+      if (state.onlyNew && !pet.isNew) continue;
       const cats = pet.categories || [];
       if (category !== "all" && !cats.includes(category)) continue;
 
@@ -559,6 +589,7 @@
     computeFiltered();
     state.rendered = 0;
     els.grid.replaceChildren();
+    updateNewFilterState();
     renderActiveRow();
     syncUrl();
     renderNextPage();
@@ -568,11 +599,29 @@
     state.query = "";
     state.source = "all";
     state.category = "all";
+    state.onlyNew = false;
     els.search.value = "";
     els.clearSearch.hidden = true;
     els.categorySelect.value = "all";
     updateTabState();
     applyFilters();
+  }
+
+  function updateNewFilterState() {
+    if (!els.newFilter) return;
+    const newCount = state.pets.reduce(
+      (count, pet) => count + (pet.isNew ? 1 : 0),
+      0
+    );
+    els.newFilter.hidden = newCount === 0;
+    els.newFilter.textContent = t("filter.new", { count: formatNumber(newCount) });
+    els.newFilter.classList.toggle("active", state.onlyNew);
+    els.newFilter.setAttribute("aria-pressed", String(state.onlyNew));
+    const statToggle = els.stats.querySelector(".stat-new.toggle");
+    if (statToggle) {
+      statToggle.classList.toggle("active", state.onlyNew);
+      statToggle.setAttribute("aria-pressed", String(state.onlyNew));
+    }
   }
 
   function setCategory(cat) {
@@ -613,11 +662,15 @@
     if (state.category !== "all") {
       add("category", t("active.category", { label: categoryLabel(state.category) }));
     }
+    if (state.onlyNew) {
+      add("new", t("active.new"));
+    }
     els.activeRow.replaceChildren(frag);
     const hasFilters =
       Boolean(state.query.trim()) ||
       state.source !== "all" ||
-      state.category !== "all";
+      state.category !== "all" ||
+      state.onlyNew;
     els.resetFilters.hidden = !hasFilters;
   }
 
@@ -719,7 +772,14 @@
     badge.className = `badge ${pet.source}`;
     badge.textContent = sourceShortName(pet.source);
     badge.title = sourceName(pet.source);
-    top.append(name, badge);
+    if (pet.isNew) {
+      const newBadge = document.createElement("span");
+      newBadge.className = "badge new";
+      newBadge.textContent = t("card.new");
+      top.append(name, newBadge, badge);
+    } else {
+      top.append(name, badge);
+    }
 
     const cats = pet.categories || [];
     const catList = document.createElement("div");
@@ -932,6 +992,11 @@
       applyFilters();
     });
 
+    els.newFilter.addEventListener("click", () => {
+      state.onlyNew = !state.onlyNew;
+      applyFilters();
+    });
+
     els.resetFilters.addEventListener("click", resetFilters);
     els.emptyReset.addEventListener("click", resetFilters);
 
@@ -949,6 +1014,8 @@
       } else if (type === "category") {
         state.category = "all";
         els.categorySelect.value = "all";
+      } else if (type === "new") {
+        state.onlyNew = false;
       }
       applyFilters();
     });

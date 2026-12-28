@@ -45,10 +45,11 @@ just push "type: 简短说明"
 ## 代码约定
 
 - `docs/` 保持纯静态、零依赖，不引入构建步骤；数据通过 `fetch("./data/pets.json")` 读取，因此必须经由 HTTP 服务访问。
-- 宠物条目只保留 `source`、`name`、`sprite`、`preview`、`url`、`categories` 字段，不采集描述、安装命令等冗余字段。
+- 宠物条目只保留 `source`、`name`、`sprite`、`preview`、`url`、`categories` 字段，不采集描述、安装命令等冗余字段；相对上次输出新增的条目额外标记 `"isNew": true`，输出顶层记录 `newCount`（展示页用于「新增宠物数」与只看新增筛选）。
 - 分类只保留大分类：采集时把 `Category: Anime / Pokemon` 归并为 `Category: Anime`，不保留 `/` 后的子分类；`Kind` / `Vibe` / `Tag` 保持原样。
 - `codex-pets.net` 按其默认 safe 过滤采集（不含 `nsfw` 标签）；详情页为 hash 路由 `/#/pets/<id>`。
 - `codexpets.net` 抓取 Next.js gallery 的 RSC flight 数据（逐页 `?page=N`）；`codex-pets.org` 解析 JS bundle 里的 catalog 数组；`codexpets.app` 查询 Firebase Firestore 公开 REST API；`codingpets.com` 查询站点公开的 Convex HTTP API（`pets:list`）。数据合并时保留已有来源，不必重复抓取其它来源。
 - 采集脚本必须保留请求重试与整源重试；修改解析逻辑后需重新生成 `docs/data/pets.json`。
+- GitHub Actions 每周三（UTC 00:00）定时运行 `scripts/scrape_pets.py`，校验后自动提交并推送 `docs/data/pets.json`；工作流文件 `.github/workflows/weekly-scrape.yml` 也可手动触发。
 - 展示页默认语言为英文（`en`），默认主题为深色（`dark`）；新增界面文案时必须同时补齐 `docs/i18n.js` 中 5 种语言（en / zh-Hans / zh-Hant / ja / es），并同时适配深浅两套 CSS 变量。
 - 修改展示页后建议用无头浏览器或实际浏览器检查：搜索、来源切换、分类筛选、弹窗、复制、语言与主题切换、移动端横向滚动。

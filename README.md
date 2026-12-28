@@ -83,6 +83,7 @@ python scripts/scrape_pets.py --output docs/data/pets.json --timeout 30
 {
   "generatedAt": "2026-12-23T05:53:24+00:00",
   "totalCount": 12496,
+  "newCount": 3,
   "sources": [
     {
       "id": "petscodex",
@@ -101,12 +102,27 @@ python scripts/scrape_pets.py --output docs/data/pets.json --timeout 30
       "preview": "https://petscodex.com/pet-image.php?pet=pikachu&image=spritesheet.webp&v=...&variant=strip144",
       "url": "https://petscodex.com/pets/pikachu",
       "categories": ["Category: Anime"]
+    },
+    {
+      "source": "codingpets",
+      "name": "New Pet",
+      "sprite": "https://codingpets.com/...",
+      "preview": "https://codingpets.com/...",
+      "url": "https://codingpets.com/pets/new-pet",
+      "categories": ["Tag: chibi"],
+      "isNew": true
     }
   ]
 }
 ```
 
 `status` 取值：`ok`（成功）、`empty`（站点可达但无数据）、`unreachable`（网络/服务不可达）、`error`（其它错误）；失败时 `sources[].error` 会记录原因。
+
+新增宠物标记：每次抓取会与 `docs/data/pets.json` 上一次的输出按 `source + url` 比对，仅本次新出现的宠物条目会写入 `"isNew": true`，顶层 `newCount` 为其数量（增量抓取时未抓取的来源保留原有标记）。
+
+### 定时更新
+
+`.github/workflows/weekly-scrape.yml` 每周三 00:00 UTC（北京时间 08:00）自动运行采集脚本，通过数据校验后由 GitHub Actions 提交并推送 `docs/data/pets.json`（提交信息带本次新增数量），也可以在该工作流页面手动触发（workflow_dispatch）。
 
 ## 预览展示页
 
@@ -122,9 +138,10 @@ python -m http.server 8000 -d docs
 - 支持 5 种语言：English（默认）、简体中文、繁體中文、日本語、Español；支持深色（默认）/ 浅色主题；选择会保存在浏览器本地；
 - 搜索名称 / 分类 / URL（多词空格分隔，AND 匹配，名称命中优先排序）；
 - 来源 tab 切换，分类下拉框（按 Category / Kind / Vibe 分组，分组名随语言本地化；Tag 过多时不进下拉，可在卡片/详情里点 chip 筛选）；
-- 分类 chip、来源、搜索词均可组合，状态同步到 URL：`?q=`、`?source=`、`?cat=`，刷新或分享链接可恢复；
+- 分类 chip、来源、搜索词、只看新增均可组合，状态同步到 URL：`?q=`、`?source=`、`?cat=`、`?new=1`，刷新或分享链接可恢复；
 - 卡片悬停播放首行动画（8 列整表来源：`petscodex` / `codexpets.org` / `codexpets-net` / `codex-pets-org` / `codexpets-app` / `codingpets`；`petdex` 为 6 帧预览；`codex-pets-net` 为静态 poster）；
 - 每页 48 只，滚动到底自动加载或点击「加载更多」；
+- 顶部统计在更新日期旁显示「新增宠物数: N」，点击该统计或工具栏「新增宠物」按钮可只看本次新增（`?new=1`），新增卡片带「新增」角标；
 - 卡片「打开页面」跳转原详情页，「复制地址」复制详情页 URL；
 - 点击缩略图打开详情弹窗：大图预览、分类、页面地址 / 精灵图地址复制、打开原页面 / 查看原图。
 
@@ -143,6 +160,8 @@ desktop-pet-hub/
 │  ├─ app.js             # 加载/筛选/分页/弹窗/复制/URL 状态/语言与主题切换
 │  └─ data/
 │     └─ pets.json       # 采集结果（约 4.6 MB）
+├─ .github/workflows/
+│  └─ weekly-scrape.yml  # 每周三定时抓取、校验并提交数据
 ├─ justfile              # just 任务定义（scrape / serve / check / push）
 ├─ AGENTS.md             # 协作约定（含开发完成必须 commit + push）
 ├─ .gitignore

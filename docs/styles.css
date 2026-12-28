@@ -348,6 +348,36 @@ html[data-theme="light"] .icon-sun {
   color: var(--danger);
 }
 
+.stat-new {
+  font: inherit;
+  font-size: 12px;
+  color: var(--ink-2);
+}
+
+.stat-new.toggle {
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s, color 0.15s;
+}
+
+.stat-new.toggle:hover {
+  border-color: var(--accent);
+  color: var(--ink);
+}
+
+.stat-new.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.stat-new.active strong {
+  color: var(--accent);
+}
+
+.stat-new:disabled {
+  opacity: 0.75;
+}
+
 /* ------------------------------------------------------------- toolbar */
 .toolbar {
   position: sticky;
@@ -553,6 +583,34 @@ html[data-theme="light"] .icon-sun {
 
 .tab[data-source="codingpets"] .dot {
   background: #3fbf7f;
+}
+
+.source-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.new-toggle {
+  padding: 7px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--control-bg);
+  color: var(--ink-2);
+  font-size: 12px;
+  font-weight: 500;
+  transition: border-color 0.15s, background 0.15s, color 0.15s;
+}
+
+.new-toggle:hover {
+  border-color: var(--line-strong);
+  color: var(--ink);
+}
+
+.new-toggle.active {
+  border-color: var(--solid-bg);
+  background: var(--solid-bg);
+  color: var(--solid-ink);
 }
 
 .reset-btn {
@@ -780,6 +838,11 @@ html[data-theme="light"] .icon-sun {
   letter-spacing: 0.02em;
   line-height: 1.5;
   white-space: nowrap;
+}
+
+.badge.new {
+  background: var(--accent-soft);
+  color: var(--accent);
 }
 
 .badge.petscodex {

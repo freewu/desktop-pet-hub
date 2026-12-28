@@ -1193,6 +1193,13 @@ def classify_status(error: str | None, count: int) -> str:
     return "error"
 
 
+def pet_identity(pet: dict[str, Any]) -> tuple[str, str]:
+    return (
+        str(pet.get("source") or ""),
+        str(pet.get("url") or pet.get("sprite") or pet.get("name") or ""),
+    )
+
+
 def main() -> int:
     configure_console()
     parser = argparse.ArgumentParser(description=__doc__)
@@ -1221,7 +1228,9 @@ def main() -> int:
 
     existing_sources: dict[str, dict[str, Any]] = {}
     existing_pets: dict[str, list[dict[str, Any]]] = {}
-    if args.sources != "all" and args.output.exists():
+    existing_keys: set[tuple[str, str]] = set()
+    existing_loaded = False
+    if args.output.exists():
         try:
             existing = json.loads(args.output.read_text(encoding="utf-8"))
             existing_sources = {
@@ -1230,6 +1239,8 @@ def main() -> int:
             for pet in existing.get("pets", []):
                 if isinstance(pet, dict) and pet.get("source"):
                     existing_pets.setdefault(pet["source"], []).append(pet)
+                    existing_keys.add(pet_identity(pet))
+            existing_loaded = True
         except Exception as exc:
             log(f"could not read existing output for merge ({exc}); ignoring")
 
@@ -1261,6 +1272,20 @@ def main() -> int:
                     log(f"  {sid}: retrying whole source in {delay}s")
                     time.sleep(delay)
                     reset_connections(session)
+        if existing_loaded:
+            # Pets absent from a previous output are flagged as newly added so
+            # the docs page can highlight them and count them for this update.
+            # Non-matching leftovers keep their previous flag only when a
+            # source is skipped (partial scrape), handled in the loop above.
+            marked: list[dict[str, Any]] = []
+            for pet in pets:
+                if pet_identity(pet) in existing_keys:
+                    if "isNew" in pet:
+                        pet = {k: v for k, v in pet.items() if k != "isNew"}
+                else:
+                    pet = {**pet, "isNew": True}
+                marked.append(pet)
+            pets = marked
         collected_pets[sid] = pets
         source_status[sid] = {
             **source,
@@ -1275,9 +1300,11 @@ def main() -> int:
         for s in SOURCES
         for pet in collected_pets.get(s["id"], [])
     ]
+    new_count = sum(1 for pet in all_pets if pet.get("isNew"))
     output = {
         "generatedAt": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "totalCount": len(all_pets),
+        "newCount": new_count,
         "sources": sources_out,
         "pets": all_pets,
     }
@@ -1287,7 +1314,7 @@ def main() -> int:
         json.dumps(output, ensure_ascii=False, separators=(",", ":")),
         encoding="utf-8",
     )
-    log(f"Wrote {len(all_pets)} pets to {args.output}")
+    log(f"Wrote {len(all_pets)} pets to {args.output} ({new_count} new)")
     for source in sources_out:
         status = source["status"]
         extra = f" – {source['error']}" if source.get("error") else ""
