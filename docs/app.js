@@ -773,14 +773,7 @@
     badge.className = `badge ${pet.source}`;
     badge.textContent = sourceShortName(pet.source);
     badge.title = sourceName(pet.source);
-    if (pet.isNew) {
-      const newBadge = document.createElement("span");
-      newBadge.className = "badge new";
-      newBadge.textContent = t("card.new");
-      top.append(name, newBadge, badge);
-    } else {
-      top.append(name, badge);
-    }
+    top.append(name, badge);
 
     const cats = pet.categories || [];
     const catList = document.createElement("div");
@@ -826,6 +819,13 @@
     actions.append(open, copyUrl);
     body.append(top, catList, actions);
     card.append(thumbBtn, body);
+    if (pet.isNew) {
+      const corner = document.createElement("span");
+      corner.className = "corner-badge";
+      corner.textContent = t("card.new");
+      corner.title = t("card.newTitle");
+      card.appendChild(corner);
+    }
     return card;
   }
 

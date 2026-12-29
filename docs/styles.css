@@ -698,6 +698,7 @@ html[data-theme="light"] .icon-sun {
 }
 
 .card {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 9px;
@@ -841,9 +842,20 @@ html[data-theme="light"] .icon-sun {
   white-space: nowrap;
 }
 
-.badge.new {
-  background: var(--accent-soft);
-  color: var(--accent);
+.corner-badge {
+  position: absolute;
+  top: 0;
+  right: 0;
+  padding: 3px 10px 4px;
+  border-radius: 0 calc(var(--radius) - 1px) 0 12px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1.4;
+  white-space: nowrap;
+  pointer-events: none;
 }
 
 .badge.petscodex {
